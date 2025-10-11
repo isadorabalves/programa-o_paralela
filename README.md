@@ -1,1 +1,0 @@
-# programa-o_paralela
