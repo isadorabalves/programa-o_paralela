@@ -1,0 +1,169 @@
+#include <iostream>
+#include <vector>
+#include <cmath>
+#include <omp.h>
+#include <iomanip>
+
+int main() {
+    // ------------------------------------------------------------------
+    // 1) Dados gerais da LEXDATA
+    // ------------------------------------------------------------------
+
+    // Nome da bigtech: LEXDATA
+    // Objetivo: a LEXDATA é uma empresa de análise massiva de dados legais e jurisprudência.
+
+    const int TOTAL_FUNCIONARIOS = 2000000;
+
+    std::vector<double> salarios(TOTAL_FUNCIONARIOS);
+
+    // ------------------------------------------------------------------
+    // 2) Geração de salários por departamento
+    // ------------------------------------------------------------------
+    //
+    // Simula os 5 grandes departamentos da LEXDATA:
+    //
+    // 0 -> Engenharia de Dados
+    //      - Diretor(a) de Dados (Chief Data Officer)
+    //      - Engenheiro(a) de Dados Sênior
+    //      - Faixa aproximada: 18k a 40k
+    //
+    // 1 -> IA e Modelos
+    //      - Líder de Pesquisa em IA
+    //      - Cientista de Dados
+    //      - Faixa aproximada: 20k a 45k
+    //
+    // 2 -> Legal e Compliance
+    //      - Chefe Jurídico e de Privacidade
+    //      - Advogado(a) de Regulamentação e Risco
+    //      - Faixa aproximada: 14k a 32k
+    //
+    // 3 -> Produto e Clientes
+    //      - Gerente de Produto
+    //      - Consultor(a) de Clientes (Vendas)
+    //      - Faixa aproximada: 10k a 25k
+    //
+    // 4 -> Operações e RH
+    //      - Diretor(a) de Operações
+    //      - Analista de Suporte de TI
+    //      - Faixa aproximada: 6k a 14k
+    //
+    // Cada grupo de 400.000 funcionários do vetor pertence a um desses 5 departamentos:
+    //
+    // índices   0       .. 399999    -> dep 0 (Engenharia de Dados)
+    // índices 400000    .. 799999    -> dep 1 (IA e Modelos)
+    // índices 800000    .. 1199999   -> dep 2 (Legal e Compliance)
+    // índices 1200000   .. 1599999   -> dep 3 (Produto e Clientes)
+    // índices 1600000   .. 1999999   -> dep 4 (Operações e RH)
+
+    #pragma omp parallel for
+    for (int i = 0; i < TOTAL_FUNCIONARIOS; ++i) {
+
+        int dep = (i / 400000) % 5;
+
+        double salario_base;
+
+        if (dep == 0) {
+            salario_base = 18000.0 + (i % 22001);
+        } else if (dep == 1) {
+            salario_base = 20000.0 + (i % 25001);
+        } else if (dep == 2) {
+            salario_base = 14000.0 + (i % 18001);
+        } else if (dep == 3) {
+            salario_base = 10000.0 + (i % 15001);
+        } else {
+            salario_base = 6000.0 + (i % 8001);
+        }
+        salarios[i] = salario_base;
+    }
+
+    // ------------------------------------------------------------------
+    // 3) Cálculo da média amostral dos salários
+    // ------------------------------------------------------------------
+    //
+    // x̄ = (1 / N) * Σ xᵢ
+    //
+    // Vamos somar tudo em paralelo usando reduction:
+    // - Cada thread acumula sua própria soma local.
+    // - No final, o OpenMP soma todas as somas locais em "soma".
+
+    double soma = 0.0;
+
+    #pragma omp parallel for reduction(+:soma)
+    for (int i = 0; i < TOTAL_FUNCIONARIOS; ++i) {
+        soma += salarios[i];
+    }
+
+    const double media = soma / static_cast<double>(TOTAL_FUNCIONARIOS);
+
+    // ------------------------------------------------------------------
+    // 4) Soma dos desvios ao quadrado
+    // ------------------------------------------------------------------
+    //
+    // Calcula o Σ (xᵢ − x̄)²
+
+
+    double soma_desvios2 = 0.0;
+
+    #pragma omp parallel for reduction(+:soma_desvios2)
+    for (int i = 0; i < TOTAL_FUNCIONARIOS; ++i) {
+        const double d = salarios[i] - media;
+        soma_desvios2 += d * d;
+    }
+
+    // ------------------------------------------------------------------
+    // 5) Variância amostral e desvio padrão amostral
+    // ------------------------------------------------------------------
+    //
+    // Fórmulas:
+    //
+    // Variância amostral:
+    //    s² = (1 / (N-1)) * Σ (xᵢ − x̄)²
+    //
+    // Desvio padrão amostral:
+    //    s = sqrt(s²)
+
+    const double N = static_cast<double>(TOTAL_FUNCIONARIOS);
+
+    double variancia_amostral = soma_desvios2 / (N - 1.0);
+
+    const double desvio_padrao_amostral = std::sqrt(variancia_amostral);
+
+    // ------------------------------------------------------------------
+    // 6) Relatório final da LEXDATA
+    // ------------------------------------------------------------------
+
+    std::cout << std::fixed << std::setprecision(2);
+
+    std::cout << "==================== LEXDATA ====================\n";
+    std::cout << "Analise massiva de dados legais e jurisprudencia\n";
+    std::cout << "Atuacao: Americas (Norte, Central, Sul)\n";
+    std::cout << "Total de profissionais analisados: " << TOTAL_FUNCIONARIOS << "\n\n";
+
+    std::cout << "Departamentos e papeis principais:\n";
+    std::cout << " - Engenharia de Dados:\n";
+    std::cout << "    Diretor(a) de Dados (Chief Data Officer)\n";
+    std::cout << "    Engenheiro(a) de Dados Senior\n\n";
+
+    std::cout << " - IA e Modelos:\n";
+    std::cout << "    Lider de Pesquisa em IA\n";
+    std::cout << "    Cientista de Dados\n\n";
+
+    std::cout << " - Legal e Compliance:\n";
+    std::cout << "    Chefe Juridico e de Privacidade\n";
+    std::cout << "    Advogado(a) de Regulamentacao e Risco\n\n";
+
+    std::cout << " - Produto e Clientes:\n";
+    std::cout << "    Gerente de Produto\n";
+    std::cout << "    Consultor(a) de Clientes (Vendas)\n\n";
+
+    std::cout << " - Operacoes e RH:\n";
+    std::cout << "    Diretor(a) de Operacoes\n";
+    std::cout << "    Analista de Suporte de TI\n\n";
+
+    std::cout << "===== Estatisticas Salariais Globais =====\n";
+    std::cout << "Media salarial (R$): " << media << "\n";
+    std::cout << "Desvio padrao amostral (R$): " << desvio_padrao_amostral << "\n";
+    std::cout << "==========================================\n";
+
+    return 0;
+}
